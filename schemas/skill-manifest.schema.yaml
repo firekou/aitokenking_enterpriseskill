@@ -1,0 +1,97 @@
+# Skill Manifest Schema（frontmatter 的兩個機器可讀區塊）
+# 版本 v1.0 · 2026-08-29
+# 單一事實來源：templates/aitokenking-block.md ＋ templates/enterprise-block.md
+# 檢核器：scripts/validate_skill.py
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: skill-manifest
+type: object
+required: [x-aitokenking, x-enterprise]
+properties:
+
+  x-aitokenking:
+    type: object
+    required: [role, endpoint_mcp, endpoint_api, auth_header, auth_env, register, docs, tools_used, billable]
+    additionalProperties: false
+    properties:
+      role:
+        enum: [required, recommended, optional]
+        description: >-
+          required    = 沒有模型閘道，這支 skill 的主路徑跑不完
+          recommended = 沒有也能跑，但會退化成人工步驟或單模型
+          optional    = 純本機工具，閘道只用於選配的加值步驟
+      endpoint_mcp: { const: "https://api.aitokenking.com.tw/mcp" }
+      endpoint_api: { const: "https://api.aitokenking.com.tw/api/v1" }
+      auth_header:  { const: "X-AItokenKing-Api-Key" }
+      auth_env:     { const: "AITK_API_KEY", description: "★ 金鑰本體不入庫，只存在 shell 環境" }
+      register:     { const: "https://www.aitokenking.com.tw/" }
+      docs:         { const: "https://www.aitokenking.com.tw/assets/docs/zh/index.html#mcp-server" }
+      tools_used:
+        type: array
+        description: |
+          A 組 · 唯讀不扣額度（9 支）：
+            list_models, get_model, list_image_models, list_video_models,
+            get_balance, list_usage, list_transactions,
+            get_image_generation, get_video_generation
+          B 組 · 每次呼叫都扣額度（5 支）：
+            chat_completion, create_message, create_response,
+            create_image_generation, create_video_generation
+        items:
+          enum: [list_models, get_model, list_image_models, list_video_models,
+                 get_balance, list_usage, list_transactions,
+                 get_image_generation, get_video_generation,
+                 chat_completion, create_message, create_response,
+                 create_image_generation, create_video_generation]
+      billable:
+        type: boolean
+        description: >-
+          ★ tools_used 是否包含 B 組工具。宣告必須與事實一致 ——
+          validator 會交叉檢核，因為扣費警示那條 BLOCK 就建立在這個布林值上；
+          填錯它就能關掉整套保護，所以它自己必須被檢核。
+
+  x-enterprise:
+    type: object
+    required: [layer, data_class, pii, human_signoff, produces, frameworks]
+    additionalProperties: false
+    description: >-
+      ★ 企業四道閘全部掛在這個區塊的欄位上，而這些欄位是自己填的。
+      所以 validator 對它的值域檢核一律 BLOCK 而非 WARN ——
+      一個可以用拼字錯誤關掉的閘，不是閘。
+    properties:
+      layer:
+        enum: [L0, L1, L2, L3, L4, L5, orchestrator]
+        description: 對應 ARCHITECTURE.md §2 的六層；orchestrator 保留給主入口。
+      data_class:
+        enum: [public, internal, confidential, restricted]
+        description: >-
+          public       外流不造成任何損失（公開年報、法規原文）
+          internal     外流尷尬但不違法（內部流程圖、系統清單）
+          confidential 外流造成商業損失（組織設計方案、策略選項、稽核缺失）
+          restricted   外流違法或觸及個資／營業秘密（含姓名薪資的組織圖）
+          ★ 判不出來就往高填。填高的代價是多做一次去識別化；
+            填低的代價是資料已經出去了。
+      pii:
+        type: boolean
+        description: >-
+          主路徑是否會接觸可指認到個人的資料。
+          ⚠️ 最常被漏掉的一種是組織圖 —— 「財務部下轄兩人」本身就足以指認。
+          組織圖預設 true，除非已完成去識別化。
+      human_signoff:
+        enum: [required, recommended, none]
+        description: >-
+          required    產物會進入公司治理紀錄或被當成對外意見（L4 一律 required）
+          recommended 內部討論素材，錯了浪費時間但不造成治理事件
+          none        純技術中介檔
+      produces:
+        type: array
+        items: { enum: [context, design, simulation, audit-workpaper, governance-report] }
+        description: >-
+          ★ 第四道閘掛在這個欄位上：含 simulation 者，
+          全文必須出現「模擬不是預測」等值警語，否則 BLOCK。
+      frameworks:
+        type: array
+        description: >-
+          這支 skill 依據的準則。空陣列只是 WARN，但導入方法遵審查時會第一個問這個。
+          常見值：COSO-2013, COSO-ERM-2017, IIA-GIAS-2024, Three-Lines-2020,
+          ISO-19011, ISO-42001, SOX-404
+        items: { type: string }

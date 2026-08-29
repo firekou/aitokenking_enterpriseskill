@@ -1,0 +1,126 @@
+# CASE-001 · L2 組織設計方案　★ 虛構示範資料，非真實客戶
+case_id: CASE-001
+upstream: cases/CASE-001-agentic-org-redesign/org-context.yaml
+
+design_review:
+  status: DUAL_MODEL_CROSS_VENDOR
+  disagreements:
+    - >-
+      模型 A 建議把例外處理併入 U-05（客訴組），模型 B 建議獨立成新的例外處理職能。
+      ★ 未由設計者裁決，已進 gaps。
+
+options:
+  - option_id: OPT-00
+    name: 維持現狀（基準線）
+    thesis: 不改組織，只補上例外路徑的 SLA 與積壓監控。
+    changes:
+      - what: 指定 U-03 內部一名人員為例外佇列負責人，設定 3 日 SLA
+        affected_units: [U-03]
+        headcount_delta: 0
+    decision_rights: 不變動。
+    agent_interface:
+      agent_roles: ["工單分類與標準答覆"]
+      supervisor_unit: U-03
+      exception_path: "U-03 指定負責人，3 日 SLA，週報積壓數"
+    cost:
+      one_off: "未量測（僅需設定，估計 < 1 人週）"
+      run_rate: "0"
+      note: "★ 未量測，非 0"
+    risks:
+      - what: 積壓問題解決，但職掌書與政策缺口仍在
+        evidence: "org-context gaps 第 1、4 項"
+    control_impact: []
+    kill_criteria:
+      - "設定 SLA 後三個月，例外佇列平均積壓仍 > 20 件"
+
+  - option_id: OPT-01
+    name: 客服與客訴合併為「客戶體驗中心」
+    thesis: 工單與客訴本來就是同一批客戶的同一件事，分兩個單位造成交接損耗。
+    changes:
+      - what: U-03 與 U-05 合併，共 26 人整併為 18 人
+        affected_units: [U-03, U-05]
+        headcount_delta: -8
+      - what: 例外工單處理設為新單位內的專職角色（2 人）
+        affected_units: [U-03, U-05]
+        headcount_delta: 0
+    decision_rights: >-
+      退費核准權從 U-05 移入合併後單位。
+      ★ 這是本方案最實質的改動，也是它最大的問題 —— 見 control_impact。
+    agent_interface:
+      agent_roles: ["工單分類與標準答覆"]
+      supervisor_unit: "合併後單位（客戶體驗中心）"
+      exception_path: "專職例外處理角色 2 人，3 日 SLA"
+    cost:
+      one_off: "未量測（含資遣與系統權限調整）"
+      run_rate: "年化人事成本下降約 8 人份"
+      note: "★ 資遣成本未量測，不得以 0 計入"
+    risks:
+      - what: 一次減 8 人，過渡期人力可能不足
+        evidence: "org-context observed：Q2 加班已上升 23%，現況即無餘裕"
+      - what: 合併後主管的控制幅度從 2 變成 18
+        evidence: "units[].span_of_control"
+    control_impact:
+      - >-
+        ★ PR-02「退費核准」控制點受損：
+        退費申請（原 U-03）與退費核准（原 U-05）落入同一單位，
+        職能分工（SoD）在本方案下消失。
+        ★ 本方案不得在未設計補償控制前進入董事會。
+    kill_criteria:
+      - "合併後三個月，工單平均關閉時間未下降"
+      - "合併後任一月份，退費金額異常率高於合併前基準"
+
+  - option_id: OPT-02
+    name: 維持兩單位，新設「例外處理與 agent 監督」職能
+    thesis: >-
+      問題不在兩個單位分開，在於 agent 承接後產生的新工作沒有人被指派。
+      新工作要新職能，不是把舊單位揉在一起。
+    changes:
+      - what: 新設例外處理與 agent 監督角色 3 人（由 U-03 內部轉任 2 人＋外補 1 人）
+        affected_units: [U-03]
+        headcount_delta: 1
+      - what: 該角色向 U-06（風控暨法遵）虛線報告，建立第二道防線連結
+        affected_units: [U-03, U-06]
+        headcount_delta: 0
+    decision_rights: >-
+      退費核准權維持在 U-05（SoD 不動）。
+      新增：agent 提示與模型版本變更需 U-06 會簽。
+    agent_interface:
+      agent_roles: ["工單分類與標準答覆"]
+      supervisor_unit: "例外處理與 agent 監督職能（U-03 內），虛線至 U-06"
+      exception_path: "專職 3 人，3 日 SLA，日積壓監控，週報至 U-01"
+    cost:
+      one_off: "未量測（招募 1 人）"
+      run_rate: "年化人事成本上升約 1 人份"
+      note: "★ 未量測"
+    risks:
+      - what: 人力不減反增，與管理層「導入 agent 應能減人」的期待相反
+        evidence: "org-context stated：客服主管表示導入後大家輕鬆很多"
+      - what: 虛線報告在本公司無先例，可能空轉
+        evidence: "org-context units[] 無其他虛線關係"
+    control_impact:
+      - "PR-02 SoD 維持不變（無受損）"
+      - "PR-01 新增控制點：例外佇列積壓監控（原本沒有控制點）"
+    kill_criteria:
+      - "新職能設立後三個月，例外佇列平均積壓仍 > 20 件"
+      - "六個月內 U-06 未曾行使 agent 變更會簽權 —— 代表虛線報告空轉"
+
+recommended:
+  option_id: OPT-02
+  why: >-
+    三個症狀（人力未減、加班上升、退費覆核流於形式）指向同一個原因：
+    agent 承接了 92% 的量，剩下 8% 全是難的，而沒有人被指派去做它。
+    OPT-02 直接處理這件事，且不動 SoD。
+  why_not_others: >-
+    OPT-00 只補 SLA 不設職能，等於把新工作加在已經在加班的人身上 ——
+    它會通過帳面檢核但不會改變行為。
+    OPT-01 帳面上最好看（減 8 人），但它拆掉 PR-02 的職能分工，
+    而現況觀察顯示退費覆核已經流於形式（68% 在 30 秒內核准）——
+    ★ 在一個覆核已經失效的流程上再移除職能分工，是把一個控制問題變成一個舞弊風險。
+    若管理層仍要求減人，應先跑 L4 確認 PR-02 的實際狀況，再談合併。
+
+gaps:
+  - "★ 兩模型對例外處理職能的歸屬不一致（併入 U-05 vs 獨立），未裁決"
+  - "三個方案的資遣與招募成本皆為未量測"
+  - "未評估 U-06 是否有能力承接 agent 變更會簽（人力與技能皆未確認）"
+  - "未跑過渡期情境 —— 三個方案的過渡期成本都沒有被估計"
+  - "OPT-01 的補償控制未設計（若管理層仍選此案，這是必要工作）"

@@ -1,0 +1,140 @@
+# CASE-001 · L3 策略模擬　★ 虛構示範資料，非真實客戶
+# ⚠️ 模擬不是預測。本檔全部內容為 E5 · LLM 探測結果，不得作為決策唯一依據。
+case_id: CASE-001
+upstream: cases/CASE-001-agentic-org-redesign/design-options.yaml
+evidence_level: E5
+
+roster:
+  - role_id: R-01
+    persona: >-
+      營運長。今年被董事會要求「展現 AI 導入成效」，而成效在他的認知裡等於人力數字。
+      怕的是年底報告拿不出減人的數據。
+    mandate: 代表管理層對成本與對外交代的需求
+    adversarial: false
+    vendor: A
+    model: "<跑之前先 list_models 確認>"
+
+  - role_id: R-02
+    persona: >-
+      財務長。上一份工作經歷過一次退費舞弊案，對「申請與核准同一單位」極度敏感。
+      怕的是在財報簽字時發現自己不知道的事。
+    mandate: 代表控制與財務風險
+    adversarial: false
+    vendor: B
+    model: "<跑之前先 list_models 確認>"
+
+  - role_id: R-03
+    persona: >-
+      ★ 指定反對者。立場：「我上一家公司就是這樣減人，六個月後全部補回來，
+      而且補回來的人不會用新系統。」專找方案最脆弱的假設。
+    mandate: 找出讓提案失敗的最短路徑
+    adversarial: true
+    vendor: B
+    model: "<必須與撰寫 design-options 的模型不同家>"
+
+  - role_id: R-04
+    persona: >-
+      客服中心主管。他的考核指標是工單關閉時間與客訴率，不是人力數。
+      怕的是減了人之後指標爛掉，而責任在他身上。
+    mandate: 代表受影響單位的實際承受能力
+    adversarial: false
+    vendor: A
+    model: "<跑之前先 list_models 確認>"
+
+rounds:
+  - round: 1
+    question: 三個方案裡，你支持哪一個，為什麼？
+    positions:
+      - role_id: R-01
+        position: 支持 OPT-01（減 8 人）
+        reasoning: 唯一拿得出數字的方案。
+        assumption: "★ 董事會要的是人力數字，而不是服務品質數字。"
+      - role_id: R-02
+        position: 反對 OPT-01
+        reasoning: 申請與核准落入同一單位，在退費覆核已經流於形式的情況下不可接受。
+        assumption: "68% 在 30 秒內核准這個數字是可靠的。"
+      - role_id: R-03
+        position: 三個都有問題
+        reasoning: >-
+          OPT-02 假設「新設職能就會有人做」，但沒有說這 3 個人的考核指標是什麼。
+          一個沒有指標的職能，六個月後會被抽去支援第一線。
+        assumption: "本公司過去有把專職人力抽去救火的紀錄。"
+      - role_id: R-04
+        position: 支持 OPT-02，但要求延後
+        reasoning: 現在已經在加班，任何改動都要人，而現在沒有人。
+        assumption: "過渡期的額外負擔會落在現有人力上。"
+    convergence: "未收斂。R-01 與 R-02 的分歧是實質的，不是措辭的。"
+
+  - round: 2
+    question: R-03 針對 OPT-02 的攻擊 —— 新職能會不會被抽去救火？
+    positions:
+      - role_id: R-03
+        position: 會
+        reasoning: >-
+          當第一線爆量時，主管手上唯一可調度的就是這 3 個人。
+          除非他們不歸主管調度。
+        assumption: "例外處理職能與第一線在同一個指揮鏈上。"
+      - role_id: R-04
+        position: 承認這個風險真實存在
+        reasoning: 去年旺季就抽過品質稽核的人。
+        assumption: "旺季會再發生。"
+      - role_id: R-02
+        position: 提出修正 —— 讓虛線報告變成實線
+        reasoning: 若該職能直接向 U-06 報告，主管就抽不走。
+        assumption: "U-06 有能力管理第一線的例外處理工作。★ 這一條沒有人查證過。"
+    convergence: >-
+      收斂於「OPT-02 需要補一條：新職能的調度權歸屬與考核指標」。
+      ★ 但這個收斂建立在一個未查證的假設上（U-06 的承接能力）。
+
+  - round: 3
+    question: 如果現在就要決定，還缺什麼？
+    positions:
+      - role_id: R-01
+        position: 缺一個能對董事會交代的說法
+        reasoning: OPT-02 人力增加，需要另一組數字來說明成效。
+        assumption: "工單關閉時間與客訴率的改善可以替代人力數字。★ 未查證董事會是否接受。"
+      - role_id: R-02
+        position: 缺 PR-02 的實際測試結果
+        reasoning: 「68% 在 30 秒內核准」是現況觀察，還不是稽核結論。
+        assumption: "L4 的抽樣測試會給出可用的結論。"
+      - role_id: R-03
+        position: 缺例外佇列的積壓監控在哪裡的答案
+        reasoning: 三個方案都寫了 SLA，沒有一個說誰每天看那個數字。
+        assumption: "沒有人在看。"
+    convergence: "未收斂 —— 且這是好的結果，見 unanswered_objections。"
+
+unanswered_objections:
+  - objection: "agent 送去人工的 8% 工單，積壓監控在哪裡？誰每天看那個數字？"
+    raised_by: R-03
+    why_unanswered: >-
+      三個方案都寫了 SLA，但 SLA 是規則不是監控。
+      org-context 的 observed 顯示已積壓 41 件、最久 19 天 ——
+      ★ 代表現在確實沒有人在看，而沒有一個方案指定了看的人。
+    what_would_answer_it: >-
+      工單系統能否產出每日例外佇列積壓報表；若不能，需要什麼改造。
+      這是一個可以在一週內查清楚的問題。
+
+  - objection: "U-06（風控暨法遵，5 人）有能力承接 agent 變更會簽與例外處理督導嗎？"
+    raised_by: R-02
+    why_unanswered: >-
+      OPT-02 的整條補救路徑都掛在 U-06 上，
+      但 org-context 顯示 U-06 自述「agent 政策尚未制定」，
+      ★ 而我們從未評估過它的人力與技能。第 2 回合的收斂建立在這個未查證的假設上。
+    what_would_answer_it: >-
+      訪談 U-06 主管：現有 5 人的工作飽和度、有沒有人懂 agent 運作、
+      年度計畫裡有沒有這一項。
+
+falsification_plan:
+  observable: >-
+    ① 例外佇列每日積壓件數（目標：三個月內平均 < 20 件）
+    ② 退費核准 30 秒內完成之比率（目標：三個月內 < 30%）
+    ③ 客服中心月加班時數（目標：不高於導入 agent 前基準）
+  checkpoint: "方案執行後第 3 個月與第 6 個月"
+  owner: "<填入具名負責人>　回填位置：cases/CASE-001-agentic-org-redesign/outcome.md"
+
+gaps:
+  - "★ 未跑過渡期情境（路線 D 建議的必跑情境之一）"
+  - "未模擬董事會層級的反應 —— R-01 提出的『對董事會交代』問題沒有人扮演董事會"
+  - "R-01 與 R-04 同為 vendor A，兩者立場相近可能部分來自同源而非利益結構"
+  - "三回合可能不足；R-03 的第二條反對在第 3 回合才出現"
+  - "★ 本模擬未實際執行，本檔為格式示範（全案 E5，且未經任何呼叫）"

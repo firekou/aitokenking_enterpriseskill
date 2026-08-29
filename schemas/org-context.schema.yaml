@@ -1,0 +1,137 @@
+# 企業現況卡 Schema（L1 擷取層輸出契約）
+# 版本 v1.0 · 2026-08-29
+#
+# 這份 schema 的核心主張只有一條：
+#   observed（我方在資料裡看到的） 與 stated（受訪者說的） 必須是兩個欄位。
+# 混寫的後果不是格式難看，是下游的組織設計與內控結論
+# 會把「大家都說流程是這樣」當成「流程就是這樣」——
+# 而內部稽核幾十年來抓到的缺失，多數就長在這兩者的差距裡。
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: org-context
+type: object
+required: [case_id, collected_at, deidentification, scope, units, processes, gaps]
+properties:
+  case_id:      { type: string, pattern: "^CASE-[0-9]{3}$" }
+  collected_at: { type: string, format: date }
+
+  deidentification:
+    type: object
+    description: ★ 不得省略。寫「不適用」必須附理由。
+    required: [done, fields, mapping_location]
+    properties:
+      done:   { type: boolean }
+      fields: { type: array, items: { type: string }, description: 實際處理過的欄位 }
+      mapping_location:
+        type: string
+        description: >-
+          代號對照表存放位置。★ 必須在本機路徑，不得是 repo 內路徑或雲端連結。
+          寫得出雲端連結就代表它已經在雲端了。
+      residual_risk:
+        type: string
+        description: 仍可能被指認的情形（例如「研發部僅 2 人，已與品保合併呈報」）
+
+  scope:
+    type: object
+    required: [purpose, boundary]
+    properties:
+      purpose:
+        type: string
+        description: 這次擷取要回答什麼問題。抽不出來就先不要開始收資料。
+      boundary:
+        type: string
+        description: ★ 明確寫出「這次不看什麼」。沒有邊界的現況擷取會變成無止盡的資料索取。
+      legal_basis:
+        type: string
+        description: 取得這些資料的授權依據（內部核准文號／稽核授權書／委任契約條款）
+
+  units:
+    type: array
+    minItems: 1
+    description: 組織單位。人一律以代號呈現。
+    items:
+      type: object
+      required: [unit_id, name, headcount, reports_to, source]
+      properties:
+        unit_id:    { type: string, pattern: "^U-[0-9]{2}$" }
+        name:       { type: string }
+        headcount:  { type: integer, minimum: 1 }
+        reports_to: { type: string, description: 上級 unit_id，最高層寫 ROOT }
+        span_of_control:
+          type: integer
+          description: 直屬下級數。★ 由 units 推算，不採信受訪者口述。
+        mandate:
+          type: string
+          description: 這個單位「被賦予」的職掌（來自職掌書，E2/E3）
+        actual_work:
+          type: string
+          description: >-
+            這個單位「實際在做」的事（來自訪談或系統紀錄）。
+            ★ 與 mandate 不一致處，一律進 gaps —— 那是組織設計與內控問題的共同源頭。
+        ai_exposure:
+          type: string
+          description: >-
+            這個單位有多少工作已經或可以由 agent 承接。
+            填「未評估」比填 0 誠實 —— 0 看起來像評估結果。
+        source: { type: string, description: 這筆資料哪裡來（檔名／頁次／訪談場次） }
+
+  processes:
+    type: array
+    minItems: 1
+    description: 關鍵流程。這是 L4 內控 review 的原料。
+    items:
+      type: object
+      required: [process_id, name, owner_unit, steps, systems, evidence_level]
+      properties:
+        process_id: { type: string, pattern: "^PR-[0-9]{2}$" }
+        name:       { type: string, description: 動詞開頭 }
+        owner_unit: { type: string }
+        steps:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [step, performer, output]
+            properties:
+              step:      { type: string }
+              performer: { type: string, description: unit_id 或 "SYSTEM" 或 "AGENT" }
+              output:    { type: string, description: ★ 這一步結束時產生了什麼可查證的東西 }
+              control_point:
+                type: boolean
+                description: 這一步是不是控制點（有覆核、核准、對帳、系統阻擋）
+        systems:
+          type: array
+          description: 這條流程跑在哪些系統上（ERP 模組、表單系統、Excel、紙本）
+        decision_rights:
+          type: object
+          description: 決策權配置。用 RACI 或 RAPID 皆可，但整份文件只能用同一套。
+          properties:
+            model: { enum: [RACI, RAPID] }
+            assignments: { type: array, items: { type: string } }
+        stated:
+          type: array
+          description: "⛔ E6 · 受訪者自述。不得與 observed 混寫。"
+          items: { type: string }
+        observed:
+          type: array
+          description: >-
+            ★ 我方在資料裡實際看到的（系統匯出、樣本抽查、截圖）。
+            每一項必須指得出來源。
+          items:
+            type: object
+            required: [what, source]
+            properties:
+              what:   { type: string }
+              source: { type: string }
+        evidence_level:
+          enum: [E1, E2, E3, E4, E5, E6]
+          description: >-
+            系統匯出的原始資料 E1；職掌書與內規原文 E2；主管機關登錄 E3；
+            訪談與走查說明預設 E6。★ 未經抽樣驗證不得升格。
+
+  gaps:
+    type: array
+    minItems: 1
+    description: >-
+      ★ 不得留白。一次現況擷取不可能沒有缺口；
+      寫「無」的那份，是沒去找。mandate 與 actual_work 的每一處不一致都應該在這裡。

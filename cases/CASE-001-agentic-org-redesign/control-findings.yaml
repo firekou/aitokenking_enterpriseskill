@@ -1,0 +1,147 @@
+# CASE-001 · L4 內控 Review 底稿　★ 虛構示範資料，非真實客戶
+# ★ 本檔為待覆核底稿，非稽核意見。未經 signoff 不得對外提出。
+case_id: CASE-001
+upstream: cases/CASE-001-agentic-org-redesign/org-context.yaml
+
+scope:
+  objective: >-
+    確認客服中心導入 agent 後，工單處理（PR-01）與退費核准（PR-02）
+    之控制設計與執行是否仍屬有效。
+  period: "2026-04-01 至 2026-06-30"
+  frameworks: [COSO-2013, IIA-GIAS-2024, Three-Lines-2020]
+  out_of_scope: >-
+    ★ 不含：agent 模型本身的準確率評測、資訊安全與存取控制、
+    退費金額之會計處理正確性、客服人員之績效評估。
+    ★ 亦不含 2026-04-01 之前的期間 —— agent 於 2026-02 導入，
+    導入初期兩個月未納入本次測試範圍。
+
+controls:
+  - control_id: C-001
+    process_id: PR-02
+    objective: 防止未經授權或不符合約條款之退費被支付
+    coso_component: control-activities
+    control_type: preventive
+    automation: it-dependent-manual
+    frequency: 逐筆
+    walkthrough:
+      stated:
+        - "客訴組長：每一筆退費我們都會看合約條款再核准。"
+        - "客訴組長：金額大的會特別看。"
+      observed:
+        - what: "系統設計上，退費申請單未經 U-05 核准無法產生付款指示"
+          source: "工單系統流程設定截圖 2026-08-01（欄位文字，非整張影像）"
+        - what: "隨機挑選之 1 筆交易（TX-0731）確有 U-05 核准紀錄"
+          source: "工單系統簽核歷程 TX-0731"
+    testing:
+      method: inspection
+      population: >-
+        2026-04-01 至 2026-06-30 已核准之退費申請單，共 412 筆。
+        ★ 完整性確認：與 ERP 應付模組退費科目筆數對數，一致。
+      sample_size: 40
+      rationale: >-
+        ★ 抄慣例：逐筆控制、季度期間，依本公司稽核室既有做法取 40 筆。
+        ★ 明確聲明：這是慣例，不是統計推論，未設定信賴水準與可容忍誤差率。
+      exceptions: 27
+      model_versions: []
+
+  - control_id: C-002
+    process_id: PR-01
+    objective: 防止 agent 判不出來的工單被遺漏而未處理
+    coso_component: monitoring
+    control_type: detective
+    automation: agent-performed
+    frequency: 逐筆
+    walkthrough:
+      stated:
+        - "客服主管：例外的工單大家會輪流看，不會漏。"
+      observed:
+        - what: "例外佇列於 2026-08-01 有 41 件未結案，最久 19 天"
+          source: "工單系統匯出，狀態=例外未結案"
+        - what: "查無指派規則、SLA 設定或積壓監控報表"
+          source: "工單系統設定檢視 2026-08-01；PBC 索取無回應"
+    testing:
+      method: inspection
+      population: "2026-04-01 至 2026-06-30 標記為例外之工單，共 1,043 筆"
+      sample_size: 40
+      rationale: "同 C-001，抄慣例"
+      exceptions: 9
+      model_versions:
+        - "★ 未取得 —— 受查單位無法提供測試期間之模型 id 與提示版本紀錄。見 F-003。"
+
+findings:
+  - finding_id: F-001
+    condition: >-
+      抽測 40 筆已核准退費，其中 27 筆之核准時間戳距申請時間不足 30 秒
+      （全母體 412 筆中約 68%）；其中 2 筆金額超過 5 萬元者不足 10 秒。
+    criteria: >-
+      公司內部控制制度「退費作業辦法」第 4 條：核准人應核對退費事由與合約條款。
+      COSO 2013 控制活動要素：控制之執行應留下足以佐證其已被執行之紀錄。
+    cause: >-
+      系統未強制核准人開啟合約條款頁面；核准介面為一鍵批次操作，
+      且客訴組人力 4 人須處理季度 412 筆退費與客訴案件。
+    effect: >-
+      退費核准控制在形式上存在、實質上可能未執行。
+      ★ 未量測實際損失金額 —— 本次未測試退費之適當性，僅測試控制執行。
+    proposed_rating: significant-deficiency
+    evidence_level: E1
+    management_response: "未取得"
+    car:
+      action: "待管理階層回應後填寫"
+      owner: ""
+      due_date: ""
+      status: open
+
+  - finding_id: F-002
+    condition: >-
+      agent 標記為例外之工單無指派規則、無 SLA、無積壓監控；
+      抽測 40 筆中 9 筆逾 5 個工作日未有任何處理紀錄。
+    criteria: >-
+      三道防線模式：第一道防線應對其流程之風險負有直接管理責任。
+      公司內部控制制度「客戶服務作業辦法」第 7 條：客戶案件應於 3 個工作日內回覆。
+    cause: >-
+      agent 導入時新增之例外處理工作未寫入任何單位之職掌書，
+      亦未於導入專案的交付清單中出現。
+    effect: 客戶案件延遲處理，且延遲情形無人可見。
+    proposed_rating: significant-deficiency
+    evidence_level: E1
+    management_response: "未取得"
+    car:
+      action: "待管理階層回應後填寫"
+      owner: ""
+      due_date: ""
+      status: open
+
+  - finding_id: F-003
+    condition: >-
+      C-002 為 agent 執行之控制，但受查單位無法提供測試期間之
+      模型 id、版本與提示變更紀錄。
+    criteria: >-
+      IIA 全球內部稽核準則：稽核證據應充分、可靠且相關。
+      ISO/IEC 42001 之 AI 管理系統要求：AI 系統之變更應受控且可追溯。
+    cause: agent 由外部服務提供，變更由供應商推送，公司端未建立版本紀錄機制。
+    effect: >-
+      ★ 該控制在測試期間的行為無法重建，因此**其有效性無法測試**。
+      這不是「測試結果為無效」，而是「無從測試」—— 兩者在報告上必須分開寫。
+    proposed_rating: significant-deficiency
+    evidence_level: E1
+    management_response: "未取得"
+    car:
+      action: "待管理階層回應後填寫"
+      owner: ""
+      due_date: ""
+      status: open
+
+signoff:
+  reviewer: ""
+  title: ""
+  date: ""
+  statement: "我已逐項核對本底稿之證據引用，並就結論負責。"
+
+gaps:
+  - "★ 未測試退費金額之適當性 —— 本次只測控制執行，不測交易正確性"
+  - "★ 未測試 agent 分類準確率 —— 明確列於 out_of_scope"
+  - "C-002 的例外路徑重執行測試未做（無模型版本，無法重執行）"
+  - "未訪談第一線客服人員，走查 stated 全部來自主管"
+  - "抽樣數 40 為抄慣例，未設信賴水準；一筆例外不得外推母體錯誤率"
+  - "2026-02 至 03（agent 導入初期）未納入測試範圍，而那可能是問題最集中的期間"
+  - "管理階層回應全部未取得 —— 本底稿在取得回應前不得定稿"

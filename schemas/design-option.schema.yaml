@@ -1,0 +1,125 @@
+# 組織設計方案卡 Schema（L2 設計層輸出契約）
+# 版本 v1.0 · 2026-08-29
+#
+# 核心主張：一個方案沒有寫出 kill_criteria，它就不是方案，是願望。
+# 組織調整最常見的失敗不是「選錯方案」，
+# 是「選了之後沒有人知道跑到什麼結果該承認選錯」。
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: design-option
+type: object
+required: [case_id, upstream, options, recommended, gaps]
+properties:
+  case_id:  { type: string, pattern: "^CASE-[0-9]{3}$" }
+  upstream: { type: string, description: 指向 L1 產出的 org-context.yaml }
+
+  design_review:
+    type: object
+    description: 雙模型互審狀態。SINGLE_MODEL 不是錯誤，但必須誠實標記。
+    required: [status]
+    properties:
+      status:
+        enum: [DUAL_MODEL_CROSS_VENDOR, SINGLE_MODEL, NOT_REVIEWED]
+        description: >-
+          DUAL_MODEL_CROSS_VENDOR 才算互審 —— 同一家供應商的兩個模型不算，
+          它們共享訓練偏好，會一起偏好同一種組織形狀（多數模型偏好扁平化，
+          那是語料的偏好，不是你公司的需要）。
+      disagreements:
+        type: array
+        description: ★ 兩模型不一致處一律進 gaps，不得由設計者單方裁決。
+
+  options:
+    type: array
+    minItems: 2
+    description: >-
+      ★ 至少兩個方案。只有一個方案的簡報不是設計，是說服。
+      「維持現狀」是一個合法且經常正確的方案，應該被寫進來當基準線。
+    items:
+      type: object
+      required: [option_id, name, thesis, changes, decision_rights, cost, risks, kill_criteria]
+      properties:
+        option_id: { type: string, pattern: "^OPT-[0-9]{2}$" }
+        name:      { type: string }
+        thesis:
+          type: string
+          description: 這個方案主張「哪一件事現在很痛，改了會不痛」。一句話。
+        changes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [what, affected_units]
+            properties:
+              what:           { type: string }
+              affected_units: { type: array, items: { type: string } }
+              headcount_delta:
+                type: integer
+                description: ★ 淨增減人數。寫得出來就寫，估不出來寫 null，不要寫 0。
+        decision_rights:
+          type: string
+          description: >-
+            這個方案動了誰的決策權。★ 必填 ——
+            組織調整的實質內容就是決策權重新分配，
+            一份不講決策權只講方框的方案，改完會原封不動彈回去。
+        agent_interface:
+          type: object
+          description: 這個方案裡 agent 承接哪些工作，以及誰監督它們。
+          properties:
+            agent_roles:
+              type: array
+              items: { type: string }
+            supervisor_unit:
+              type: string
+              description: >-
+                ★ 監督 agent 的人類單位。不得留空 ——
+                沒有指定監督者的 agent 工作，出事時會發現整條鏈上沒有人負責。
+            exception_path:
+              type: string
+              description: agent 判不出來時往哪裡送。沒有例外路徑的自動化會安靜地做錯。
+        cost:
+          type: object
+          properties:
+            one_off:  { type: string, description: 一次性成本（含資遣、系統改造、訓練） }
+            run_rate: { type: string, description: 年化人事成本變化 }
+            note:     { type: string, description: ★ 估不出來寫「未量測」，不要寫 0 }
+        risks:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [what, evidence]
+            properties:
+              what:     { type: string }
+              evidence: { type: string, description: 這個風險由 org-context 的哪一筆支持 }
+        control_impact:
+          type: array
+          description: >-
+            ★ 這個方案會動到哪些控制點（來自 org-context.processes[].steps[].control_point）。
+            合併兩個單位常常等於把「編製」與「覆核」交到同一個人手上 ——
+            職能分工（SoD）就是這樣安靜消失的。
+          items: { type: string }
+        kill_criteria:
+          type: array
+          minItems: 1
+          description: >-
+            ★ 必填。跑到什麼可觀察的結果，就判定這個方案不成立。
+            寫得出來才代表這是個可被否證的方案。
+            合格：「三個月後跨部門工單平均關閉時間未下降」
+            不合格：「效果不如預期」
+
+  recommended:
+    type: object
+    required: [option_id, why, why_not_others]
+    properties:
+      option_id: { type: string }
+      why:       { type: string }
+      why_not_others:
+        type: string
+        description: >-
+          ★ 必填。一份不解釋為什麼不選其他方案的建議，
+          在董事會上會被第一個問倒，而且問的人通常是對的。
+
+  gaps:
+    type: array
+    minItems: 1
+    description: ★ 不得留白。

@@ -1,0 +1,139 @@
+# CASE-001 · L1 現況檔　★ 虛構示範資料，非真實客戶
+case_id: CASE-001
+collected_at: "2026-08-29"
+
+deidentification:
+  done: true
+  fields: [姓名, 員工編號, 個人信箱, 分機, 薪資絕對金額]
+  mapping_location: "本機 ~/audit-workspace/CASE-001/mapping.csv（不進 repo）"
+  residual_risk: >-
+    法遵單位僅 2 人，已與風控合併呈報為 U-06；
+    客服主管職位全公司唯一，即使代號化仍可被內部人員指認 —— 本案已知且接受。
+
+scope:
+  purpose: 釐清客服中心導入 agent 後，人力未減而加班上升的原因，並確認退費控制是否仍有效。
+  boundary: >-
+    不看：研發與業務單位、薪酬制度、agent 模型本身的準確率評測。
+    只看：客服中心（U-03）與其上下游的工單與退費流程。
+  legal_basis: "稽核授權書 IA-2026-014；受查單位主管已簽收 PBC 清單"
+
+units:
+  - unit_id: U-01
+    name: 營運長室
+    headcount: 3
+    reports_to: ROOT
+    span_of_control: 3
+    mandate: 營運策略與跨部門協調
+    actual_work: 同 mandate，另兼客服中心 agent 導入專案主責
+    ai_exposure: 未評估
+    source: "組織圖 2026-06 版 p.1；訪談場次 IV-01"
+
+  - unit_id: U-03
+    name: 客服中心
+    headcount: 22
+    reports_to: U-01
+    span_of_control: 2
+    mandate: 第一線工單處理、退費申請、客訴升級
+    actual_work: >-
+      同 mandate，另新增 agent 產出覆核。
+      ★ agent 導入後新增工作未寫入職掌書 —— 見 gaps。
+    ai_exposure: >-
+      第一線工單分類與標準答覆已由 agent 承接（約 92% 工單量）；
+      其餘 8% 走例外路徑。★ 例外路徑的承接單位未定義 —— 見 gaps。
+    source: "組織圖 2026-06 版 p.3；HR 系統匯出 2026-08-01"
+
+  - unit_id: U-05
+    name: 客訴處理組
+    headcount: 4
+    reports_to: U-01
+    span_of_control: 0
+    mandate: 客訴案件調查與退費核准
+    actual_work: 同 mandate
+    ai_exposure: 未評估
+    source: "組織圖 2026-06 版 p.3"
+
+  - unit_id: U-06
+    name: 風控暨法遵
+    headcount: 5
+    reports_to: ROOT
+    span_of_control: 0
+    mandate: 第二道防線 —— 政策制定與遵循監控
+    actual_work: >-
+      同 mandate。★ 訪談中表示「agent 相關政策尚未制定」。
+    ai_exposure: 未評估
+    source: "組織圖 2026-06 版 p.1；★ 已與法遵合併呈報（原各 2/3 人）"
+
+processes:
+  - process_id: PR-01
+    name: 處理客戶工單
+    owner_unit: U-03
+    systems: [工單系統, "★ Excel（每日積壓彙總，訪談中才問出來）"]
+    decision_rights:
+      model: RACI
+      assignments:
+        - "工單分類：R=AGENT, A=U-03"
+        - "例外工單處理：R=未定義, A=未定義　★ 這一列就是問題所在"
+    steps:
+      - step: 工單進入系統並自動分類
+        performer: AGENT
+        output: 分類標籤與建議答覆
+        control_point: false
+      - step: agent 判不出來時標記為例外
+        performer: AGENT
+        output: 例外佇列項目
+        control_point: false
+      - step: 例外工單由人工處理
+        performer: "★ 未定義"
+        output: "★ 無法確認"
+        control_point: false
+    stated:
+      - "客服主管：例外的工單大家會輪流看，不會漏。"
+      - "客服主管：導入 agent 之後大家輕鬆很多。"
+    observed:
+      - what: "例外佇列平均積壓 41 件，最久 19 天未處理"
+        source: "工單系統匯出 2026-08-01，狀態=例外未結案"
+      - what: "客服中心 2026 Q2 加班時數較 Q1 上升 23%"
+        source: "HR 出勤系統匯出 2026-07-05"
+    evidence_level: E1
+
+  - process_id: PR-02
+    name: 核准客戶退費
+    owner_unit: U-05
+    systems: [工單系統, ERP 應付模組]
+    decision_rights:
+      model: RACI
+      assignments:
+        - "退費申請：R=U-03, A=U-03"
+        - "退費核准：R=U-05, A=U-05"
+    steps:
+      - step: 客服建立退費申請
+        performer: U-03
+        output: 退費申請單
+        control_point: false
+      - step: 客訴處理組覆核並核准
+        performer: U-05
+        output: 已核准之退費申請單
+        control_point: true
+      - step: ERP 產生付款
+        performer: SYSTEM
+        output: 付款指示
+        control_point: true
+    stated:
+      - "客訴組長：每一筆退費我們都會看合約條款再核准。"
+    observed:
+      - what: "2026 Q2 退費申請 412 筆，其中 68% 的核准時間戳距申請不足 30 秒"
+        source: "工單系統簽核歷程匯出 2026-08-01"
+      - what: "金額 > 5 萬元者共 17 筆，其中 3 筆核准時間戳不足 10 秒"
+        source: "同上"
+    evidence_level: E1
+
+cross_cutting_notes:
+  - "agent 導入的專案主責在 U-01，但受影響單位是 U-03 —— 設計者與承受者分離。"
+
+gaps:
+  - "U-03 的職掌書未更新 agent 覆核工作（mandate 與 actual_work 不一致）"
+  - "PR-01 的例外路徑無承接單位、無 SLA、無積壓監控 —— 三者皆缺"
+  - "★ 未訪談第一線客服人員，只訪談主管 —— stated 全部來自管理層視角"
+  - "U-06 表示 agent 政策未制定，但未確認是否已納入年度計畫"
+  - "PR-01 的 Excel 積壓彙總未取得，僅有訪談提及"
+  - "未取得 agent 的模型版本與提示變更紀錄 —— L4 測試將受影響"

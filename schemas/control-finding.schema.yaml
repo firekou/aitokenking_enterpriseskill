@@ -1,0 +1,148 @@
+# 控制缺失卡 Schema（L4 內控 review 層輸出契約）
+# 版本 v1.0 · 2026-08-29
+#
+# 核心主張：這份 schema 產出的是「待覆核底稿」，不是稽核意見。
+# 因此 conclusion 欄位刻意不存在 —— 它由具名的人在覆核時寫，不由本流程產生。
+# 一份可以自己下結論的稽核工具，就是一個沒有人負責的稽核意見產生器。
+#
+# 準則對照：COSO 內部控制整合架構（2013）、IIA 全球內部稽核準則（2024）。
+# ★ 本 repo 不重製準則原文，只引用條號與要求要旨（見 CONTRIBUTING.md §來源紀律）。
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: control-finding
+type: object
+required: [case_id, upstream, scope, controls, findings, signoff, gaps]
+properties:
+  case_id:  { type: string, pattern: "^CASE-[0-9]{3}$" }
+  upstream: { type: string, description: 指向 L1 的 org-context.yaml（流程與控制點來源） }
+
+  scope:
+    type: object
+    required: [objective, period, frameworks, out_of_scope]
+    properties:
+      objective:  { type: string, description: 這次 review 要回答的控制目標 }
+      period:     { type: string, description: 涵蓋期間 }
+      frameworks: { type: array, items: { type: string } }
+      out_of_scope:
+        type: string
+        description: >-
+          ★ 必填。沒有寫出範圍外的稽核報告，讀的人會以為所有事情都查過了 ——
+          這是誤導，而且是最常見的那一種。
+
+  controls:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [control_id, process_id, objective, control_type, frequency, walkthrough, testing]
+      properties:
+        control_id: { type: string, pattern: "^C-[0-9]{3}$" }
+        process_id: { type: string, description: 對應 org-context 的 PR-xx }
+        objective:  { type: string, description: 這個控制要防止什麼具體的錯誤或舞弊 }
+        coso_component:
+          enum: [control-environment, risk-assessment, control-activities,
+                 information-communication, monitoring]
+        control_type:
+          enum: [preventive, detective, corrective]
+        automation:
+          enum: [manual, it-dependent-manual, automated, agent-performed]
+          description: >-
+            ★ agent-performed 是本集群新增的值。
+            一個由 agent 執行的控制，其有效性同時取決於提示、模型版本與例外路徑 ——
+            這三件事都會在你不知情時改變。列為此值者，測試計畫必須含模型版本紀錄。
+        frequency: { type: string }
+        walkthrough:
+          type: object
+          description: 穿行測試。★ stated 與 observed 分開寫。
+          required: [stated, observed]
+          properties:
+            stated:
+              type: array
+              description: "⛔ E6 · 流程執行者說的做法。"
+              items: { type: string }
+            observed:
+              type: array
+              description: >-
+                ★ 我方實際看到的（單據、系統紀錄、截圖）。每一項要指得出來源。
+                stated 與 observed 的差距是本層最主要的產出。
+              items:
+                type: object
+                required: [what, source]
+                properties:
+                  what:   { type: string }
+                  source: { type: string }
+        testing:
+          type: object
+          required: [method, population, sample_size, rationale]
+          properties:
+            method:
+              enum: [inquiry, observation, inspection, reperformance, data-analytics]
+              description: >-
+                ★ 只做 inquiry（詢問）的控制，其測試結論的證據強度就是 E6。
+                這一點必須在報告上講出來，不得靠讀者自己推。
+            population:  { type: string, description: 母體定義與取得方式 }
+            sample_size: { type: integer, minimum: 1 }
+            rationale:
+              type: string
+              description: >-
+                ★ 樣本數的理由。抄慣例（「年度控制抽 1 筆、每日控制抽 25 筆」）
+                也是理由，但要寫出來是抄慣例，不要假裝是統計推論。
+            exceptions:  { type: integer, minimum: 0 }
+            model_versions:
+              type: array
+              description: automation 為 agent-performed 時必填 —— 測試期間的模型 id 與提示版本。
+              items: { type: string }
+
+  findings:
+    type: array
+    description: >-
+      缺失候選。★ 用 4C 結構（Condition／Criteria／Cause／Effect）。
+      空陣列是合法的，但必須在 gaps 說明「這次沒發現缺失」與「這次沒去看哪裡」的差別。
+    items:
+      type: object
+      required: [finding_id, condition, criteria, cause, effect, proposed_rating, evidence_level]
+      properties:
+        finding_id: { type: string, pattern: "^F-[0-9]{3}$" }
+        condition:  { type: string, description: 實際看到的狀況（事實，指得出來源） }
+        criteria:   { type: string, description: 應該是什麼（準則條號／內規編號／契約條款） }
+        cause:      { type: string, description: 為什麼會這樣 }
+        effect:     { type: string, description: 可能造成什麼。★ 不得誇大成尚未發生的損失金額 }
+        proposed_rating:
+          enum: [deficiency, significant-deficiency, material-weakness]
+          description: >-
+            ★ 欄名是 proposed_rating 不是 rating —— 這是建議，不是定級。
+            定級由覆核人決定，理由見 templates/enterprise-block.md 閘③。
+        evidence_level:
+          enum: [E1, E2, E3, E4, E5, E6]
+          description: 只做詢問得到的缺失是 E6；有系統紀錄支持的是 E1。
+        management_response:
+          type: string
+          description: 受查單位回應。★ 未取得就寫「未取得」，不得由 AI 代擬。
+        car:
+          type: object
+          description: 改善追蹤（Corrective Action Request）
+          properties:
+            action:   { type: string }
+            owner:    { type: string }
+            due_date: { type: string, format: date }
+            status:   { enum: [open, in-progress, closed, accepted-risk] }
+
+  signoff:
+    type: object
+    description: >-
+      ★ 必填欄位，且 reviewer 不得由本流程填寫。
+      一份沒有人簽名的稽核底稿，在後續品質評鑑裡等同不存在。
+    required: [reviewer, title, date, statement]
+    properties:
+      reviewer:  { type: string, description: 留空待人填。AI 填入即違反閘③ }
+      title:     { type: string }
+      date:      { type: string }
+      statement:
+        const: "我已逐項核對本底稿之證據引用，並就結論負責。"
+
+  gaps:
+    type: array
+    minItems: 1
+    description: >-
+      ★ 不得留白。至少要回答：哪些控制點這次沒測、母體完整性怎麼確認的、
+      有沒有只做詢問就下判斷的地方。

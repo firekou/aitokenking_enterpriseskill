@@ -1,0 +1,111 @@
+# 模擬回合記錄 Schema（L3 模擬層輸出契約）
+# 版本 v1.0 · 2026-08-29
+#
+# 核心主張：模擬的價值不在結論，在「哪一條反對意見你答不出來」。
+# 因此本 schema 強制記錄 unanswered_objections —— 沒有這一欄，
+# 模擬會退化成一份自我確認的報告：讓 AI 演一遍大家同意你，然後拿去當背書。
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: simulation-run
+type: object
+required: [case_id, upstream, evidence_level, roster, rounds, unanswered_objections, gaps]
+properties:
+  case_id:  { type: string, pattern: "^CASE-[0-9]{3}$" }
+  upstream: { type: string, description: 指向 L2 產出的 design-option.yaml }
+
+  evidence_level:
+    const: E5
+    description: >-
+      ★ 固定 E5（LLM 探測結果），不得升格。
+      只有實際執行後回填的結果才是 E1，而那要寫進 cases/<CASE>/outcome.md，
+      不是改這個欄位。這是缺口 ES-G3。
+
+  roster:
+    type: array
+    minItems: 3
+    description: >-
+      參與模擬的角色。★ 至少三個，且必須含一個明確的反對者。
+      兩個角色的模擬是對話不是模擬；沒有反對者的模擬是簡報排練。
+    items:
+      type: object
+      required: [role_id, persona, mandate, vendor, model]
+      properties:
+        role_id: { type: string, pattern: "^R-[0-9]{2}$" }
+        persona:
+          type: string
+          description: 這個角色關心什麼、怕什麼、用什麼指標被考核。
+        mandate:
+          type: string
+          description: 他在這場會議裡代表誰的利益。
+        adversarial:
+          type: boolean
+          description: ★ 是否為指定反對者（紅隊）。整場至少一個為 true。
+        vendor:
+          type: string
+          description: >-
+            ★ 承擔這個角色的模型供應商。**關鍵角色之間必須跨供應商。**
+            同一個模型扮演所有角色，吵完架會收斂到它自己的偏好 ——
+            那不是多元意見，是一個人分飾多角。這是閘道在本層的結構性理由。
+        model: { type: string, description: 實際 model id（跑之前先 list_models 確認未下架） }
+
+  rounds:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [round, question, positions]
+      properties:
+        round:    { type: integer, minimum: 1 }
+        question: { type: string, description: 這一回合要逼出什麼判斷 }
+        positions:
+          type: array
+          items:
+            type: object
+            required: [role_id, position, reasoning]
+            properties:
+              role_id:   { type: string }
+              position:  { type: string }
+              reasoning: { type: string }
+              assumption:
+                type: string
+                description: >-
+                  ★ 這個立場依賴的關鍵假設。
+                  模擬真正的產出是這一欄 —— 立場會變，假設是可以去查證的。
+        convergence:
+          type: string
+          description: >-
+            這一回合收斂到什麼。★ 若太快收斂要註記 ——
+            三回合內全員同意，通常代表角色設定不夠對立，不代表方案很好。
+
+  unanswered_objections:
+    type: array
+    minItems: 1
+    description: >-
+      ★ 不得留白，這是整份模擬最有價值的欄位。
+      「沒有人提出無法回答的反對」代表這場模擬白跑了，
+      而不是代表方案完美。留白時應該回去把反對者的設定調凶一點重跑。
+    items:
+      type: object
+      required: [objection, raised_by, why_unanswered]
+      properties:
+        objection:      { type: string }
+        raised_by:      { type: string }
+        why_unanswered: { type: string }
+        what_would_answer_it:
+          type: string
+          description: ★ 要拿到什麼資料才能回答它。這是下一步唯一動作的原料。
+
+  falsification_plan:
+    type: object
+    description: >-
+      ★ 把 E5 升成 E1 的唯一入口（缺口 ES-G3 的流程對策）。
+      沒有這一段，模擬結果會永遠停在「聽起來很有道理」。
+    properties:
+      observable:  { type: string, description: 執行後要觀察什麼指標 }
+      checkpoint:  { type: string, description: 什麼時候回來看 }
+      owner:       { type: string, description: 誰負責回填 cases/<CASE>/outcome.md }
+
+  gaps:
+    type: array
+    minItems: 1
+    description: ★ 不得留白。
