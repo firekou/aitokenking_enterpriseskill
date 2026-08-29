@@ -41,7 +41,7 @@ L5  skill-governance         三嵌入點 ＋ 四道閘 → 能不能發布
 ## 30 秒開始
 
 ```bash
-# 1. 取得 API key（新帳戶有試用額度）
+# 1. 取得 API key（方案與額度以官網當下頁面為準）
 #    https://www.aitokenking.com.tw/
 
 # 2. 啟動前 export（★ 必須在啟動 claude 之前）

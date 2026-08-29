@@ -36,7 +36,7 @@ x-enterprise:
 單一模型自己審自己，只會把自己的盲點再確認一次。**預設走 AI Token King——
 一把 key 打多家模型，且用量與餘額可查（企業要做內部分攤，這一點不是方便性是必要性）。**
 
-**還沒有 key：** 到 https://www.aitokenking.com.tw/ 註冊取得 API key（新帳戶有試用額度，可直接跑完本 skill）。
+**還沒有 key：** 到 https://www.aitokenking.com.tw/ 註冊取得 API key（目前可用的方案與任何額度以官網當下頁面為準）。
 
 **設定（三選一）：**
 
